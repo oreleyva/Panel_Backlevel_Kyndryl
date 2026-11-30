@@ -906,8 +906,10 @@ async function processWorkbook(file) {
     };
     const ownerKyndrylExact = getValExact('Owner Kyndryl');
     const ownerKyndryl = String(ownerKyndrylExact != null && String(ownerKyndrylExact).trim() !== '' ? ownerKyndrylExact : 'Sin Asignar').trim();
+    // V54 - Fuente unica y oficial de OC MIGRACION: columna exacta 'OC(3) Migracion'.
+    // No usar aliases ni otras columnas. Si la celda esta vacia, mostrar 'En Definición'.
     const ocNumExact = getValExact('OC(3) Migracion');
-    const ocNum = ocNumExact != null ? ocNumExact : getVal('oc3migracion', 'ocmigracion', 'oc3', 'oc');
+    const ocNum = (ocNumExact != null && String(ocNumExact).trim() !== '') ? String(ocNumExact).trim() : 'En Definición';
     const ocEstado = normalizarEstadoOC(getVal('estadooc3', 'estadooc', 'estadodelaoc'));
 
     const ticketUpg = getVal('ticketupgradecapacidades', 'ticketupgrade', 'upgradecapacidades');
@@ -1032,7 +1034,7 @@ async function processWorkbook(file) {
       intento: intentoInfo.etiqueta,
       intentoNum: intentoInfo.numero,
       intentoOriginal: intentoInfo.original,
-      oc: ocNum ? String(ocNum).trim() : 'Sin OC',
+      oc: ocNum,
       estadoOC: ocEstado,
       ticketUpg: ticketUpg != null && String(ticketUpg).trim() !== '' ? String(ticketUpg).trim() : 'No Aplica',
       estadoUpg: estadoUpg != null && String(estadoUpg).trim() !== '' ? String(estadoUpg).trim() : 'No Aplica',
@@ -4286,7 +4288,12 @@ function renderCalendarioPage() {
 
   const ocInferiorMap = new Map();
   rowsParaTablaInferior.forEach(r => {
-    const ocKey = (r.oc && r.oc !== 'Sin OC') ? r.oc : `${r.servidor}__${r.siglas}__${r.estatus}`;
+    // V55: una OC real se agrupa por numero de OC. En cambio, "En Definición" no es una OC compartida:
+    // representa ausencia de OC(3) Migracion y debe separarse por SIGLA/aplicacion para no mezclar alcances.
+    const ocSinDefinir = !r.oc || r.oc === 'Sin OC' || norm(r.oc) === 'en definicion' || norm(r.oc) === 'en definición';
+    const ocKey = ocSinDefinir
+      ? `__EN_DEFINICION__${norm(r.siglas || 'S/S')}__${norm(r.app || 'Sin Aplicación')}`
+      : `__OC_REAL__${String(r.oc).trim()}`;
     if (!ocInferiorMap.has(ocKey)) {
       ocInferiorMap.set(ocKey, {
         oc: r.oc,
