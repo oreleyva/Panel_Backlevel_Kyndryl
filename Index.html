@@ -337,6 +337,10 @@ table.dt th.sortable:hover { background: #2a2a2a; color: var(--k-red); }
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .34 1.88l.06.06-2.83 2.83-.06-.06A1.7 1.7 0 0 0 15 19.4a1.7 1.7 0 0 0-1 .6 1.7 1.7 0 0 0-.4 1.1V21h-4v-.1A1.7 1.7 0 0 0 8.6 19.4a1.7 1.7 0 0 0-1.88.34l-.06.06-2.83-2.83.06-.06A1.7 1.7 0 0 0 4.6 15a1.7 1.7 0 0 0-.6-1 1.7 1.7 0 0 0-1.1-.4H3v-4h.1A1.7 1.7 0 0 0 4.6 8.6a1.7 1.7 0 0 0-.34-1.88l-.06-.06 2.83-2.83.06.06A1.7 1.7 0 0 0 9 4.6a1.7 1.7 0 0 0 1-.6 1.7 1.7 0 0 0 .4-1.1V3h4v.1A1.7 1.7 0 0 0 15.4 4.6a1.7 1.7 0 0 0 1.88-.34l.06-.06 2.83 2.83-.06.06A1.7 1.7 0 0 0 19.4 9c.14.37.36.7.66.96.3.26.68.4 1.08.4H21v4h-.1a1.7 1.7 0 0 0-1.5.64z"/></svg>
         <span>Impacto Backlevel · 3 Frentes<small>Backlevel · Parchados · Vulnerabilidad</small></span>
       </button>
+      <button class="navbtn" data-pg="tres-frentes-ejecutivo">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 3v18h18"/><path d="M7 15h3v3H7z"/><path d="M12 10h3v8h-3z"/><path d="M17 6h3v12h-3z"/></svg>
+        <span>Impacto 3 Frentes · Ejecutivo<small>Vista ejecutiva · solo componentes</small></span>
+      </button>
       <button class="navbtn" data-pg="resumen-comp">
         <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 16V8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16z"></path><polyline points="3.27 6.96 12 12.01 20.73 6.96"></polyline><line x1="12" y1="22.08" x2="12" y2="12"></line></svg>
         <span>Resumen de Componentes<small>Kyndryl vs Arquitectura</small></span>
@@ -475,11 +479,8 @@ const drawLabelsPlugin = {
 Chart.register(drawLabelsPlugin);
 
 function getMetaMensual(anio, mesIdx0) {
-  // Regla oficial KMN: 120 componentes/mes hasta dic-2026; 50 componentes/mes desde ene-2027.
-  // Se conserva la meta historica de 50 para meses hasta jul-2026 ya existente en el dashboard.
   if (anio < 2026 || (anio === 2026 && mesIdx0 <= 6)) return 50;
-  if (anio === 2026) return 120;
-  return 50;
+  return 120;
 }
 
 function normalizarEstadoOC(raw) {
@@ -909,8 +910,10 @@ async function processWorkbook(file) {
     };
     const ownerKyndrylExact = getValExact('Owner Kyndryl');
     const ownerKyndryl = String(ownerKyndrylExact != null && String(ownerKyndrylExact).trim() !== '' ? ownerKyndrylExact : 'Sin Asignar').trim();
+    // V54 - Fuente unica y oficial de OC MIGRACION: columna exacta 'OC(3) Migracion'.
+    // No usar aliases ni otras columnas. Si la celda esta vacia, mostrar 'En Definición'.
     const ocNumExact = getValExact('OC(3) Migracion');
-    const ocNum = ocNumExact != null ? ocNumExact : getVal('oc3migracion', 'ocmigracion', 'oc3', 'oc');
+    const ocNum = (ocNumExact != null && String(ocNumExact).trim() !== '') ? String(ocNumExact).trim() : 'En Definición';
     const ocEstado = normalizarEstadoOC(getVal('estadooc3', 'estadooc', 'estadodelaoc'));
 
     const ticketUpg = getVal('ticketupgradecapacidades', 'ticketupgrade', 'upgradecapacidades');
@@ -1035,7 +1038,7 @@ async function processWorkbook(file) {
       intento: intentoInfo.etiqueta,
       intentoNum: intentoInfo.numero,
       intentoOriginal: intentoInfo.original,
-      oc: ocNum ? String(ocNum).trim() : 'Sin OC',
+      oc: ocNum,
       estadoOC: ocEstado,
       ticketUpg: ticketUpg != null && String(ticketUpg).trim() !== '' ? String(ticketUpg).trim() : 'No Aplica',
       estadoUpg: estadoUpg != null && String(estadoUpg).trim() !== '' ? String(estadoUpg).trim() : 'No Aplica',
@@ -1468,6 +1471,439 @@ function renderTresFrentesPage(){
   frame.srcdoc = srcHtml;
 }
 
+
+function renderTresFrentesEjecutivoPage(){
+  const norm3 = v => String(v ?? '').trim().replace(/\s+/g,' ');
+  const nkey3 = s => norm3(s).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]/g,'');
+  const get3 = (o,...names) => {
+    if(!o) return '';
+    const map={}; Object.keys(o).forEach(k=>map[nkey3(k)]=o[k]);
+    for(const n of names){ const k=nkey3(n); if(k in map) return map[k]; }
+    return '';
+  };
+  const host3 = s => norm3(s).split('.')[0].toUpperCase();
+  const num3 = v => {
+    if(v == null || v === '') return 0;
+    if(typeof v === 'number') return Number.isFinite(v) ? v : 0;
+    const t=String(v).replace(/\u00a0/g,' ').trim().replace(/\s/g,'').replace(',','.');
+    if(!t || t==='-' || t==='·') return 0;
+    const n=Number(t.replace(/[^0-9.-]/g,''));
+    return Number.isFinite(n)?n:0;
+  };
+  const osClass3 = s => {
+    const x=norm3(s).toLowerCase();
+    if(!x) return 'Revisar';
+    if(x.includes('windows server')||x.includes('microsoft windows server')){
+      for(const y of [2025,2022,2019,2016]) if(x.includes(String(y))) return 'Vigente';
+      if(/2012|2008|2003|2000/.test(x)) return 'No vigente';
+      return 'Revisar';
+    }
+    if(x.includes('red hat')||x.includes('rhel')){
+      const m=x.match(/(?:rhel|red hat[^0-9]*)(\d+)(?:\.(\d+))?/);
+      if(m){ const maj=+m[1], min=m[2]==null?null:+m[2]; if(maj>=9)return 'Vigente'; if(maj<=7)return 'No vigente'; if(maj===8){ if(min==null)return 'Revisar'; return min>=10?'Vigente':'No vigente'; } }
+      return 'Revisar';
+    }
+    return 'Fuera radar';
+  };
+  const subFamily3 = c => {
+    const x=norm3(c).toLowerCase();
+    if(x.includes('sql'))return 'SQL';
+    if(x.includes('oracle'))return 'Oracle';
+    if(/\biis\b/.test(x))return 'IIS';
+    if(x.includes('ihs')||x.includes('http server'))return 'IHS';
+    if(x.includes('websphere')||/\bwas\b/.test(x))return 'WAS';
+    if(/\bhis\b/.test(x)||x.includes('host integration server'))return 'HIS';
+    return '';
+  };
+  const subClass3 = (f,v) => {
+    const x=norm3(v).toLowerCase();
+    if(!f)return 'N/A';
+    if(!x)return 'Revisar';
+    if(f==='SQL'){const m=x.match(/20\d{2}/);return !m?'Revisar':(+m[0]>=2017?'Vigente':'No vigente');}
+    if(f==='Oracle'){const m=x.match(/(\d{2})/);return !m?'Revisar':(+m[1]>=19?'Vigente':'No vigente');}
+    if(f==='IIS'){const m=x.match(/(\d+(?:\.\d+)?)/);return !m?'Revisar':(+m[1]>=10?'Vigente':'No vigente');}
+    if(f==='WAS'||f==='IHS'){const m=x.match(/(\d+)\.(\d+)(?:\.(\d+))?/);if(!m)return 'Revisar';const a=+m[1],b=+m[2],c=+(m[3]||0);if(a>=9)return 'Vigente';if(a===8&&b===5&&c>=5)return 'Vigente';return 'No vigente';}
+    if(f==='HIS'){const m=x.match(/20\d{2}/);return !m?'Revisar':(+m[0]>=2020?'Vigente':'No vigente');}
+    return 'Revisar';
+  };
+  const destSub3 = (o,f) => (f==='SQL'||f==='Oracle')?norm3(get3(o,'BD')):(f==='IIS'||f==='HIS')?norm3(get3(o,'WME - IIS','WME-IIS')):'';
+  const enrich3 = r => {
+    const o=r._sourceRow||{};
+    const so0=norm3(get3(o,'Sistema Operativo')) || norm3(r.soOrigen);
+    const so1=norm3(get3(o,'Sistema Operativo_Destino')) || norm3(r.soDestino);
+    const sub0=norm3(get3(o,'Componente Sub Sistema')) || norm3(r.subOrigen) || norm3(r.componente);
+    const sf=subFamily3(sub0);
+    let sv=norm3(get3(o,'Versión'));
+    if(sf==='HIS'&&!sv) sv=sub0;
+    const sd=destSub3(o,sf);
+    const osv0=osClass3(so0), osv1=osClass3(so1);
+    const ssv0=sf?subClass3(sf,sv):'N/A';
+    const ssv1=sd?subClass3(sf,sd):'Sin cambio';
+    const osRecovered=osv0==='No vigente'&&osv1==='Vigente';
+    const subRecovered=ssv0==='No vigente'&&ssv1==='Vigente';
+    const recovery=osRecovered&&subRecovered?'SO + subsistema':osRecovered?'Solo SO':subRecovered?'Solo subsistema':'Sin recuperación';
+    // Regla ejecutiva: Parchados se beneficia cuando recupera vigencia el SO o el subsistema.
+    // Vulnerabilidad se beneficia únicamente cuando el SO pasa de No vigente a Vigente.
+    const parchBenefit=osRecovered||subRecovered;
+    const vulnBenefit=osRecovered;
+    const benefitType=parchBenefit&&vulnBenefit?'Parchado + Vulnerabilidad':parchBenefit?'Parchado':vulnBenefit?'Vulnerabilidad':'Sin beneficio incremental';
+
+    // Regla oficial de contabilización del ejecutado/beneficio:
+    // - Ejecutado: manda el Forecast - Estado de la fila fuente; solo Migrado contabiliza.
+    // - Track: conserva los estados de la fila fuente que ya eran elegibles y SUMA el estado
+    //   canónico del dashboard para rescatar casos como Propuesto, sin reemplazar Planificado
+    //   o Por Definir existentes.
+    const forecastSourceRaw=norm3(get3(o,'Forecast - Estado','Forecast – Estado','Forecast Estado'));
+    const forecastCanonicalRaw=norm3(r.estatus);
+    const forecastSourceKey=nkey3(forecastSourceRaw);
+    const forecastCanonicalKey=nkey3(forecastCanonicalRaw);
+    // Regla Track vigente: todo registro no ejecutado pertenece al Track salvo Desestimado(s).
+    // Esto preserva Planificado, Propuesto, Por Definir, Reprogramado y Rollback, incluso cuando
+    // la fila fuente/canónica usa variantes de texto. La condición técnica No vigente -> Vigente
+    // se evalúa después para determinar si realmente aporta a Parchados o Vulnerabilidad.
+    const effectiveSourceKey=forecastSourceKey || forecastCanonicalKey;
+    const forecastMigrado=effectiveSourceKey==='migrado';
+    const forecastDesestimado=effectiveSourceKey.includes('desestimad');
+    const forecastTrackElegible=!forecastMigrado && !forecastDesestimado;
+    // Para visualización, Propuesto canónico tiene prioridad; en los demás casos se conserva
+    // Forecast - Estado de la fila fuente y se usa el estado canónico solo como respaldo.
+    const forecastRaw=(forecastCanonicalKey==='propuesto') ? 'Propuesto' : (forecastSourceRaw || forecastCanonicalRaw || 'Por Definir');
+    const forecastKey=nkey3(forecastRaw);
+    const compRaw=get3(o,'Componentes Kyndryl','Componentes Kydryl','Suma de Componentes Kyndryl','Suma de Componentes Kydryl');
+    const compFuente=(compRaw !== '' && compRaw != null) ? num3(compRaw) : (Number(r.nComp)||0);
+    return {
+      base:r,source:o,
+      host:host3(get3(o,'Hostname_Destino') || r.servidorDestino || r.servidor),
+      sigla:norm3(r.siglas||get3(o,'Sigla')),
+      app:norm3(get3(o,'Aplicación','Aplicacion','Nombre Aplicación','Nombre Aplicacion')),
+      _comp:compFuente,
+      forecastRaw,forecastMigrado,forecastDesestimado,forecastTrackElegible,
+      _grp:forecastMigrado?'Migrado':(forecastDesestimado?'Desestimado':(forecastTrackElegible?'Track':'Fuera Track')),
+      so0,so1,osv0,osv1,sub0,sf,sv,sd,ssv0,ssv1,
+      osRecovered,subRecovered,recovery,parchBenefit,vulnBenefit,benefitType
+    };
+  };
+
+  // IMPORTANTE: la evaluación es fila/componente, no por servidor completo.
+  // Esto evita que un solo subsistema recuperado convierta todos los componentes del host en beneficiados.
+  // Ejecutado conserva el universo oficial vigente del dashboard (state.view).
+  const rows=(state.view||[]).map(enrich3).filter(r=>r.host && r._comp>0);
+  const migratedRows=rows.filter(r=>r.forecastMigrado);
+
+  // TRACK VIGENTE - CORTE CONTEXTUAL:
+  // state.raw/state.view usan el ultimo intento GLOBAL por Servidor + SIGLA. Si existe un intento posterior
+  // en otro Q (por ejemplo 2027-Q1), ese intento puede ocultar un Propuesto/Planificado valido del Q actual.
+  // Para la proyeccion ejecutiva reconstruimos SOLO Track desde historyRaw, respetamos exactamente los filtros
+  // de ambito activos y elegimos el ultimo intento DENTRO DEL CORTE SELECCIONADO.
+  const trackScopeBase=(state.historyRaw||[]).filter(r=>{
+    if(state.selectedAnio!=='__ALL__' && String(r.anio)!==String(state.selectedAnio)) return false;
+    if(state.selectedQs && state.selectedQs.size>0 && !state.selectedQs.has(r.qIbk)) return false;
+    if(!state.selectedQs || state.selectedQs.size===0) return false;
+    if(state.selectedMeses && state.selectedMeses.has('__NONE__')) return false;
+    if(state.selectedMeses && state.selectedMeses.size>0 && !state.selectedMeses.has(r.mes)) return false;
+    if(state.selectedPriorizadosQ && state.selectedPriorizadosQ.has('__NONE__')) return false;
+    if(state.selectedPriorizadosQ && state.selectedPriorizadosQ.size>0 && !state.selectedPriorizadosQ.has(r.priorizadoQ)) return false;
+    const f=state.filters||{};
+    if(f.leader && f.leader!=='__ALL__' && r.ownerKyndryl!==f.leader) return false;
+    if(f.estadoOC && f.estadoOC!=='__ALL__' && r.estadoOC!==f.estadoOC) return false;
+    if(f.amb && f.amb!=='__ALL__' && r.ambiente!==f.amb) return false;
+    if(f.equipoSO && f.equipoSO!=='__ALL__' && r.equipoSO!==f.equipoSO) return false;
+    if(state.selectedEstatus && state.selectedEstatus.has('__NONE__')) return false;
+    if(state.selectedEstatus && state.selectedEstatus.size>0 && !state.selectedEstatus.has(r.estatus)) return false;
+    return true;
+  });
+
+  // Ultimo intento por Servidor + SIGLA dentro del corte (Q/mes/filtros), conservando todas las
+  // relaciones/subsistemas del mismo intento para no perder componentes tecnicos.
+  const trackMaxIntento=new Map();
+  trackScopeBase.forEach(r=>{
+    const k=`${norm(r.servidor)}___${norm(r.siglas)}`;
+    const n=Number(r.intentoNum)||1;
+    const cur=trackMaxIntento.get(k);
+    if(cur==null || n>cur) trackMaxIntento.set(k,n);
+  });
+  const trackScopeLatest=trackScopeBase.filter(r=>{
+    const k=`${norm(r.servidor)}___${norm(r.siglas)}`;
+    return (Number(r.intentoNum)||1)===trackMaxIntento.get(k);
+  });
+  const trackRows=trackScopeLatest.map(enrich3).filter(r=>
+    r.host && r._comp>0 && r.forecastTrackElegible && !r.forecastMigrado && !r.forecastDesestimado
+  );
+  const sumComp = list => list.reduce((a,r)=>a+(Number(r._comp)||0),0);
+
+  const parchRows=migratedRows.filter(r=>r.parchBenefit);
+  const vulnRows=migratedRows.filter(r=>r.vulnBenefit);
+  const parchNoRows=migratedRows.filter(r=>!r.parchBenefit);
+  const vulnNoRows=migratedRows.filter(r=>!r.vulnBenefit);
+  const trackParchPotential=trackRows.filter(r=>r.parchBenefit);
+  const trackVulnPotential=trackRows.filter(r=>r.vulnBenefit);
+
+  const executed=sumComp(migratedRows);
+  const parch=sumComp(parchRows);
+  const vulnComp=sumComp(vulnRows);
+  const parchNo=sumComp(parchNoRows);
+  const vulnNo=sumComp(vulnNoRows);
+  const parchAdd=sumComp(trackParchPotential);
+  const vulnAdd=sumComp(trackVulnPotential);
+  const parchProj=parch+parchAdd;
+  const vulnProj=vulnComp+vulnAdd;
+  const potentialSiglas=[...new Set([...trackParchPotential,...trackVulnPotential].map(r=>r.sigla).filter(Boolean))].sort();
+
+  const detailSets={
+    executed:migratedRows,
+    parch:parchRows,
+    vuln:vulnRows,
+    parchNo:parchNoRows,
+    vulnNo:vulnNoRows,
+    trackParch:trackParchPotential,
+    trackVuln:trackVulnPotential
+  };
+  const detailTitles={
+    executed:'Alcance ejecutado · componentes migrados',
+    parch:'Beneficio Parchados · No vigente → Vigente en SO y/o subsistema',
+    vuln:'Beneficio Vulnerabilidad · SO No vigente → Vigente',
+    parchNo:'Parchados · sin beneficio incremental',
+    vulnNo:'Vulnerabilidad · sin beneficio incremental',
+    trackParch:'Track vigente · beneficio potencial Parchados',
+    trackVuln:'Track vigente · beneficio potencial Vulnerabilidad'
+  };
+
+  const monthShort={Enero:'Ene',Febrero:'Feb',Marzo:'Mar',Abril:'Abr',Mayo:'May',Junio:'Jun',Julio:'Jul',Agosto:'Ago',Septiembre:'Sep',Setiembre:'Set',Octubre:'Oct',Noviembre:'Nov',Diciembre:'Dic'};
+  const qs=Array.from(state.selectedQs||[]);
+  const ms=Array.from(state.selectedMeses||[]).filter(x=>x!=='__NONE__');
+  const corteQ=qs.length?qs.join(', '):'Todos los Q';
+  const corteM=ms.length?ms.map(m=>monthShort[m]||m).join('–'):'Todos los meses';
+
+  const bar=(label,val,total,color,noVal,key,keyNo) => {
+    const p=total?Math.max(0,Math.min(100,val/total*100)):0;
+    return `<div style="margin-top:22px"><div style="display:flex;justify-content:space-between;gap:20px;align-items:end;margin-bottom:8px"><b style="font-size:16px;color:#20384c">${label}</b><b style="font-size:16px;color:#111">${fmt(val)} de ${fmt(total)} · ${p.toFixed(1)}% beneficiados</b></div><div style="display:flex;height:62px;border-radius:10px;overflow:hidden;background:#dfe5eb"><div data-exec-detail="${key}" title="Ver detalle" style="width:${p}%;min-width:${val?90:0}px;background:${color};color:#fff;display:flex;align-items:center;justify-content:center;font-weight:800;cursor:pointer">${fmt(val)} beneficiados</div><div data-exec-detail="${keyNo}" title="Ver detalle" style="flex:1;display:flex;align-items:center;justify-content:center;color:#64748b;font-weight:800;cursor:pointer">${fmt(noVal)} sin beneficio incremental</div></div></div>`;
+  };
+
+  $('#page').innerHTML=`
+    <div style="background:#fff;border-top:7px solid #28a8d3;border-radius:4px;padding:28px 30px 24px;box-shadow:0 1px 4px rgba(15,23,42,.08)">
+      <div style="display:flex;justify-content:space-between;gap:24px;align-items:flex-start;flex-wrap:wrap">
+        <div><h1 style="margin:0;color:#20384c;font-size:32px;line-height:1.12">Backlevel: Impacto en Parchados y Vulnerabilidad</h1><div style="font-size:18px;color:#6b7785;margin-top:12px">Lectura ejecutiva exclusivamente en componentes</div></div>
+        <div style="border:2px solid #28a8d3;border-radius:10px;padding:15px 22px;font-weight:800;color:#20384c;background:#f8fbfd">Corte: ${corteQ} · ${corteM}</div>
+      </div>
+
+      <div style="display:grid;grid-template-columns:minmax(250px,340px) minmax(360px,1fr);gap:18px;margin-top:28px;max-width:900px">
+        <div data-exec-detail="executed" title="Ver detalle" style="border:2px solid #28a8d3;border-radius:11px;background:#f5f8fa;padding:20px;text-align:center;cursor:pointer"><b style="font-size:17px;color:#20384c">ALCANCE EJECUTADO</b><div style="font-size:42px;font-weight:900;color:#173b57;margin:8px 0">${fmt(executed)}</div><b style="color:#6b7785">componentes</b></div>
+        <div style="display:grid;gap:10px"><div data-exec-detail="parch" title="Ver detalle" style="border:2px solid #20b77a;border-radius:11px;background:#effaf6;padding:18px 24px;display:flex;justify-content:space-between;gap:20px;cursor:pointer"><b style="color:#20b77a;font-size:18px">PARCHADOS</b><b style="font-size:20px;color:#20384c">${fmt(parch)} componentes</b></div><div data-exec-detail="vuln" title="Ver detalle" style="border:2px solid #8b5cf6;border-radius:11px;background:#f7f3ff;padding:18px 24px;display:flex;justify-content:space-between;gap:20px;cursor:pointer"><b style="color:#8b5cf6;font-size:18px">VULNERABILIDAD</b><b style="font-size:20px;color:#20384c">${fmt(vulnComp)} componentes</b></div></div>
+      </div>
+
+      <div style="margin-top:30px;border:1px solid #d6dde3;border-radius:11px;padding:24px 30px;max-width:1000px;background:#fff">
+        <h2 style="margin:0;color:#20384c;font-size:25px">¿Qué proporción del ejecutado generó beneficio?</h2>
+        <div style="color:#6b7785;font-size:16px;margin-top:8px">Solo se atribuye beneficio cuando la capa evaluada pasa de No vigente → Vigente.</div>
+        ${bar('PARCHADOS',parch,executed,'#20b77a',parchNo,'parch','parchNo')}
+        ${bar('VULNERABILIDAD',vulnComp,executed,'#28a8d3',vulnNo,'vuln','vulnNo')}
+        <div style="text-align:right;color:#6b7785;margin-top:15px">Vigente → Vigente no genera beneficio incremental.</div>
+      </div>
+
+      <div style="margin-top:26px;border:2px solid #8b5cf6;border-radius:11px;padding:17px 24px;display:flex;align-items:center;gap:28px;flex-wrap:wrap;background:#fff;max-width:100%">
+        <b style="color:#8b5cf6;font-size:17px">PROYECCIÓN TRACK VIGENTE</b>
+        <div data-exec-detail="trackParch" title="Ver detalle potencial" style="font-weight:800;color:#20384c;cursor:pointer">Parchados <span style="font-size:26px;color:#20b77a">${fmt(parch)} + ${fmt(parchAdd)} → ${fmt(parchProj)}</span></div>
+        <div data-exec-detail="trackVuln" title="Ver detalle potencial" style="font-weight:800;color:#20384c;cursor:pointer">Vulnerabilidad <span style="font-size:26px;color:#8b5cf6">${fmt(vulnComp)} + ${fmt(vulnAdd)} → ${fmt(vulnProj)}</span></div>
+        <div style="margin-left:auto;color:#6b7785">${potentialSiglas.length?potentialSiglas.join(' · '):'Sin Track con beneficio potencial evaluable'}</div>
+      </div>
+
+      <div style="margin-top:18px;color:#64748b;font-size:12px;line-height:1.55">
+        <b>Regla de contabilización:</b> el alcance ejecutado y los beneficios actuales suman <b>Componentes Kyndryl/Kydryl únicamente cuando Forecast - Estado = Migrado</b>. Parchados suma ese componente solo cuando su SO y/o subsistema pasa de <b>No vigente → Vigente</b>. Vulnerabilidad suma ese componente solo cuando el <b>SO</b> pasa de <b>No vigente → Vigente</b>. Ejemplo: Windows Server 2012 → 2022 sí genera beneficio; Windows Server 2016 → 2022 no, porque 2016 ya se considera vigente. Si únicamente recupera vigencia el subsistema, el beneficio corresponde solo a Parchados. <b>Track vigente toma el último intento dentro del corte seleccionado (Año/Q/Mes) para cada Servidor + SIGLA y considera todo registro no Migrado y no Desestimado(s)</b>; dentro de ese universo se muestran Planificado, Propuesto, Por Definir, Reprogramado y Rollback, y solo suman a la proyección cuando existe beneficio técnico potencial No vigente → Vigente. <b>Desestimado/Desestimados queda completamente excluido</b>: no suma en el potencial adicional, la proyección ni sus detalles. Los históricos no forman parte del alcance ejecutado ni del beneficio actual.
+      </div>
+
+      <div id="execBenefitDetail" style="display:none;margin-top:26px;border:1px solid #cbd5e1;border-radius:11px;background:#fff;overflow:hidden">
+        <div style="display:flex;justify-content:space-between;gap:16px;align-items:center;padding:16px 18px;background:#f8fafc;border-bottom:1px solid #e2e8f0">
+          <div><b id="execBenefitDetailTitle" style="font-size:17px;color:#20384c"></b><div id="execBenefitDetailSub" style="font-size:12px;color:#64748b;margin-top:4px"></div></div>
+          <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;justify-content:flex-end">
+            <div id="execBenefitForecastChips" aria-label="Filtro rápido Forecast - Estado" style="display:flex;gap:6px;align-items:center;flex-wrap:wrap"></div>
+            <div style="position:relative;min-width:250px">
+              <input id="execBenefitSearch" type="search" placeholder="Buscar servidor..." autocomplete="off" style="width:100%;height:34px;border:1px solid #cbd5e1;border-radius:7px;padding:0 34px 0 11px;font-size:12px;background:#fff;color:#20384c;outline:none">
+              <span id="execBenefitSearchClear" title="Limpiar búsqueda" style="display:none;position:absolute;right:10px;top:50%;transform:translateY(-50%);cursor:pointer;color:#64748b;font-weight:800;font-size:15px">×</span>
+            </div>
+            <button id="execBenefitExport" type="button" class="btn green sm">Exportar Excel</button>
+            <button id="execBenefitDetailClose" type="button" style="border:1px solid #cbd5e1;background:#fff;border-radius:7px;padding:7px 12px;cursor:pointer">Cerrar</button>
+          </div>
+        </div>
+        <div style="overflow:auto;max-height:470px">
+          <table style="width:100%;min-width:1500px;border-collapse:collapse;font-size:12px">
+            <thead><tr style="background:#111;color:#fff;text-align:left">
+              <th style="padding:9px">SERVIDOR</th><th style="padding:9px">SIGLA</th><th style="padding:9px">COMP.</th><th style="padding:9px">FORECAST - ESTADO</th><th style="padding:9px">SO ORIGEN</th><th style="padding:9px">VIGENCIA SO ORIGEN</th><th style="padding:9px">SO DESTINO</th><th style="padding:9px">VIGENCIA SO DESTINO</th><th style="padding:9px">SUBSISTEMA ORIGEN</th><th style="padding:9px">VERSIÓN ORIGEN</th><th style="padding:9px">SUBSISTEMA DESTINO</th><th style="padding:9px">VIGENCIA SUB ORIGEN</th><th style="padding:9px">VIGENCIA SUB DESTINO</th><th style="padding:9px">CAPA RECUPERADA</th><th style="padding:9px">BENEFICIO</th>
+            </tr></thead>
+            <tbody id="execBenefitDetailBody"></tbody>
+          </table>
+        </div>
+      </div>
+    </div>`;
+
+  const esc3 = v => String(v??'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+  let currentExecDetailKey = null;
+  let currentExecSearch = '';
+  let currentExecForecast = '';
+  let currentExecVisibleRows = [];
+  const getExecFilteredRows = key => {
+    const list=detailSets[key]||[];
+    const q=String(currentExecSearch||'').trim().toLowerCase();
+    const fk=nkey3(currentExecForecast||'');
+    return list.filter(r=>{
+      const okHost=!q || String(r.host||'').toLowerCase().includes(q);
+      const okForecast=!fk || nkey3(r.forecastRaw||r.base?.estatus||'')===fk;
+      return okHost && okForecast;
+    });
+  };
+  const refreshExecForecastFilter = key => {
+    const wrap=document.getElementById('execBenefitForecastChips');
+    if(!wrap) return;
+    const list=detailSets[key]||[];
+    const counts=new Map();
+    list.forEach(r=>{
+      const raw=norm3(r.forecastRaw||r.base?.estatus||'Por Definir')||'Por Definir';
+      const k=nkey3(raw);
+      if(!counts.has(k)) counts.set(k,{label:raw,count:0});
+      counts.get(k).count+=Number(r._comp)||0;
+    });
+    const aliases={
+      'planificado':'Planificados',
+      'propuesto':'Propuestos',
+      'pordefinir':'Por Definir',
+      'reprogramado':'Reprogramados',
+      'rollback':'Rollback',
+      'migrado':'Migrados'
+    };
+    const styles={
+      'planificado':['#e0f2fe','#0284c7','#7dd3fc'],
+      'propuesto':['#f8fafc','#334155','#cbd5e1'],
+      'pordefinir':['#fff7ed','#c47a16','#f5c77a'],
+      'reprogramado':['#fff7ed','#b45309','#fdba74'],
+      'rollback':['#fdf2f8','#be185d','#f9a8d4'],
+      'migrado':['#ecfdf5','#15803d','#86efac']
+    };
+    const preferred=['planificado','migrado','propuesto','pordefinir','reprogramado','rollback'];
+    const items=[...counts.entries()].sort((a,b)=>{
+      const ia=preferred.indexOf(a[0]), ib=preferred.indexOf(b[0]);
+      if(ia!==-1||ib!==-1){ if(ia===-1)return 1; if(ib===-1)return -1; return ia-ib; }
+      return a[1].label.localeCompare(b[1].label,'es');
+    });
+    const total=sumComp(list);
+    const selected=nkey3(currentExecForecast||'');
+    const chip=(k,label,count,bg,fg,border)=>{
+      const active=(selected===k) || (!selected && !k);
+      const activeStyle=active?'background:#171717;color:#fff;border-color:#171717;box-shadow:0 0 0 2px #fff,0 0 0 3px #171717;':`background:${bg};color:${fg};border-color:${border};`;
+      return `<button type="button" data-exec-forecast="${esc3(k)}" style="height:30px;padding:0 10px;border:1px solid;border-radius:7px;font-size:12px;font-weight:800;cursor:pointer;white-space:nowrap;${activeStyle}">${esc3(label)}: ${fmt(count)}</button>`;
+    };
+    let html=chip('','Todos',total,'#fff','#111','#94a3b8');
+    html+=items.map(([k,v])=>{
+      const st=styles[k]||['#f8fafc','#475569','#cbd5e1'];
+      return chip(k,aliases[k]||v.label,v.count,st[0],st[1],st[2]);
+    }).join('');
+    wrap.innerHTML=html;
+  };
+  const paintExecDetail = () => {
+    const key=currentExecDetailKey;
+    const list=getExecFilteredRows(key);
+    currentExecVisibleRows=list;
+    const sub=document.getElementById('execBenefitDetailSub');
+    const body=document.getElementById('execBenefitDetailBody');
+    const clearBtn=document.getElementById('execBenefitSearchClear');
+    if(!sub||!body) return;
+    const comp=sumComp(list), srv=new Set(list.map(r=>r.host)).size;
+    const totalList=detailSets[key]||[];
+    const totalComp=sumComp(totalList);
+    const totalSrv=new Set(totalList.map(r=>r.host)).size;
+    const hayFiltro=!!currentExecSearch || !!currentExecForecast;
+    sub.textContent=hayFiltro
+      ? `${fmt(comp)} componentes · ${fmt(srv)} servidores · ${fmt(list.length)} registros visibles | Total criterio: ${fmt(totalComp)} componentes · ${fmt(totalSrv)} servidores`
+      : `${fmt(comp)} componentes · ${fmt(srv)} servidores · ${fmt(list.length)} registros técnicos`;
+    if(clearBtn) clearBtn.style.display=currentExecSearch?'block':'none';
+    body.innerHTML=list.map(r=>`<tr style="border-bottom:1px solid #e2e8f0">
+      <td style="padding:8px"><b>${esc3(r.host)}</b></td>
+      <td style="padding:8px">${esc3(r.sigla)}</td>
+      <td style="padding:8px;text-align:right"><b>${fmt(r._comp)}</b></td>
+      <td style="padding:8px"><b>${esc3(r.forecastRaw||r.base?.estatus||'—')}</b></td>
+      <td style="padding:8px">${esc3(r.so0||'—')}</td>
+      <td style="padding:8px">${esc3(r.osv0)}</td>
+      <td style="padding:8px">${esc3(r.so1||'—')}</td>
+      <td style="padding:8px">${esc3(r.osv1)}</td>
+      <td style="padding:8px">${esc3(r.sub0||'—')}</td>
+      <td style="padding:8px">${esc3(r.sv||'—')}</td>
+      <td style="padding:8px">${esc3(r.sd||'—')}</td>
+      <td style="padding:8px">${esc3(r.ssv0)}</td>
+      <td style="padding:8px">${esc3(r.ssv1)}</td>
+      <td style="padding:8px"><b>${esc3(r.recovery)}</b></td>
+      <td style="padding:8px"><b>${esc3(r.benefitType)}</b></td>
+    </tr>`).join('') || '<tr><td colspan="15" style="padding:18px;text-align:center;color:#64748b">No se encontraron servidores con ese criterio de búsqueda.</td></tr>';
+  };
+  const renderExecDetail = key => {
+    const box=document.getElementById('execBenefitDetail');
+    const title=document.getElementById('execBenefitDetailTitle');
+    const search=document.getElementById('execBenefitSearch');
+    if(!box||!title) return;
+    currentExecDetailKey = key;
+    currentExecSearch = '';
+    currentExecForecast = '';
+    title.textContent=detailTitles[key]||'Detalle';
+    if(search) search.value='';
+    refreshExecForecastFilter(key);
+    paintExecDetail();
+    box.style.display='block';
+    box.scrollIntoView({behavior:'smooth',block:'start'});
+  };
+  const exportExecBenefitDetail = () => {
+    const key=currentExecDetailKey;
+    const list=currentExecVisibleRows.length || !currentExecSearch ? currentExecVisibleRows : [];
+    if(!list.length){ alert(currentExecSearch?'No hay registros visibles para exportar con la búsqueda actual.':'No hay registros para exportar en este criterio.'); return; }
+    const out=list.map(r=>({
+      'Servidor':r.host||'',
+      'SIGLA':r.sigla||'',
+      'Aplicación':r.app||'',
+      'Componentes Kyndryl/Kydryl':Number(r._comp)||0,
+      'Forecast - Estado':r.forecastRaw||r.base?.estatus||'',
+      'SO Origen':r.so0||'',
+      'Vigencia SO Origen':r.osv0||'',
+      'SO Destino':r.so1||'',
+      'Vigencia SO Destino':r.osv1||'',
+      'Subsistema Origen':r.sub0||'',
+      'Versión Subsistema Origen':r.sv||'',
+      'Subsistema Destino':r.sd||'',
+      'Vigencia Subsistema Origen':r.ssv0||'',
+      'Vigencia Subsistema Destino':r.ssv1||'',
+      'Capa Recuperada':r.recovery||'',
+      'Beneficio Parchados':r.parchBenefit?'Sí':'No',
+      'Beneficio Vulnerabilidad':r.vulnBenefit?'Sí':'No',
+      'Tipo de Beneficio':r.benefitType||'',
+      'OC(3) Migracion':r.base?.oc||'',
+      'Owner Kyndryl':r.base?.ownerKyndryl||'',
+      'Ambiente':r.base?.ambiente||'',
+      'Estatus Migración':r.base?.estatus||''
+    }));
+    const wb=XLSX.utils.book_new();
+    const ws=XLSX.utils.json_to_sheet(out);
+    ws['!cols']=[{wch:20},{wch:12},{wch:32},{wch:12},{wch:36},{wch:20},{wch:36},{wch:20},{wch:28},{wch:22},{wch:28},{wch:24},{wch:24},{wch:20},{wch:20},{wch:24},{wch:28},{wch:18},{wch:22},{wch:14},{wch:18}];
+    XLSX.utils.book_append_sheet(wb,ws,'Detalle_Beneficio');
+    const safe=(detailTitles[key]||'Detalle_Beneficio').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/[^a-zA-Z0-9]+/g,'_').replace(/^_+|_+$/g,'').slice(0,70);
+    XLSX.writeFile(wb,`Kyndryl_${safe}.xlsx`);
+  };
+  document.querySelectorAll('[data-exec-detail]').forEach(el=>el.addEventListener('click',()=>renderExecDetail(el.dataset.execDetail)));
+  const forecastChips=document.getElementById('execBenefitForecastChips');
+  if(forecastChips) forecastChips.addEventListener('click',e=>{
+    const btn=e.target.closest('[data-exec-forecast]');
+    if(!btn) return;
+    const k=String(btn.dataset.execForecast||'');
+    const list=detailSets[currentExecDetailKey]||[];
+    if(!k){ currentExecForecast=''; }
+    else {
+      const match=list.find(r=>nkey3(r.forecastRaw||r.base?.estatus||'')===k);
+      currentExecForecast=match ? (norm3(match.forecastRaw||match.base?.estatus||'')||'') : '';
+    }
+    refreshExecForecastFilter(currentExecDetailKey);
+    paintExecDetail();
+  });
+  const search=document.getElementById('execBenefitSearch');
+  if(search) search.addEventListener('input',e=>{ currentExecSearch=String(e.target.value||''); paintExecDetail(); });
+  const clearSearch=document.getElementById('execBenefitSearchClear');
+  if(clearSearch) clearSearch.onclick=()=>{ currentExecSearch=''; if(search){ search.value=''; search.focus(); } paintExecDetail(); };
+  const exportBtn=document.getElementById('execBenefitExport'); if(exportBtn) exportBtn.onclick=exportExecBenefitDetail;
+  const close=document.getElementById('execBenefitDetailClose'); if(close) close.onclick=()=>{const box=document.getElementById('execBenefitDetail'); if(box) box.style.display='none';};
+}
+
 function renderApp() {
   applyFilters();
 
@@ -1496,6 +1932,7 @@ function renderApp() {
   else if (state.page === 'reporte-kmn') renderReporteKMNPage();
   else if (state.page === 'analisis-rb-rp') renderAnalisisRbRpPage();
   else if (state.page === 'tres-frentes') renderTresFrentesPage();
+  else if (state.page === 'tres-frentes-ejecutivo') renderTresFrentesEjecutivoPage();
   else renderDetallePage();
 }
 
@@ -4289,7 +4726,12 @@ function renderCalendarioPage() {
 
   const ocInferiorMap = new Map();
   rowsParaTablaInferior.forEach(r => {
-    const ocKey = (r.oc && r.oc !== 'Sin OC') ? r.oc : `${r.servidor}__${r.siglas}__${r.estatus}`;
+    // V55: una OC real se agrupa por numero de OC. En cambio, "En Definición" no es una OC compartida:
+    // representa ausencia de OC(3) Migracion y debe separarse por SIGLA/aplicacion para no mezclar alcances.
+    const ocSinDefinir = !r.oc || r.oc === 'Sin OC' || norm(r.oc) === 'en definicion' || norm(r.oc) === 'en definición';
+    const ocKey = ocSinDefinir
+      ? `__EN_DEFINICION__${norm(r.siglas || 'S/S')}__${norm(r.app || 'Sin Aplicación')}`
+      : `__OC_REAL__${String(r.oc).trim()}`;
     if (!ocInferiorMap.has(ocKey)) {
       ocInferiorMap.set(ocKey, {
         oc: r.oc,
@@ -5222,8 +5664,7 @@ function getKMNMonthlyMetrics(year, monthName){
     ticketsPlanificados, ticketsMigrados, ticketsEntregados, ticketsRollback, ticketsReprogramados, ticketsEjecutados,
     tasaRollback: ejecutados?rollbacks/ejecutados:0,
     estabilidad: planificados?reprogramados/planificados:0,
-    metaComprometida: getMetaMensual(year, MESES_ES.findIndex(x => x === monthName)),
-    cumplimientoComprometido: getMetaMensual(year, MESES_ES.findIndex(x => x === monthName)) ? ejecutados/getMetaMensual(year, MESES_ES.findIndex(x => x === monthName)) : 0,
+    cumplimientoComprometido: planificados?migrados/planificados:0,
     cumplimientoEntregas: migrados?entregados/migrados:0};
 }
 
@@ -5241,10 +5682,10 @@ function renderReporteKMNPage(){
     ${m?`<div class="row r-4">
       <div class="tile kpi alert"><div class="lbl">Tasa de Rollback Mensual</div><div class="val">${pc(m.tasaRollback)}</div><div class="sub"><b>Componentes:</b> ${fmt(m.rollbacks)} Rollback / ${fmt(m.ejecutados)} Ejecutados<br><b>Tickets:</b> ${fmt(m.ticketsRollback)} Rollback / ${fmt(m.ticketsEjecutados)} Ejecutados</div></div>
       <div class="tile kpi amber"><div class="lbl">Estabilidad de la Planificación</div><div class="val">${pc(m.estabilidad)}</div><div class="sub"><b>Componentes:</b> ${fmt(m.reprogramados)} Reprogramados / ${fmt(m.planificados)} Planificados<br><b>Tickets:</b> ${fmt(m.ticketsReprogramados)} Reprogramados / ${fmt(m.ticketsPlanificados)} Planificados</div></div>
-      <div class="tile kpi green"><div class="lbl">Cumplimiento de lo Comprometido</div><div class="val">${pc(m.cumplimientoComprometido)}</div><div class="sub"><b>Ejecutados:</b> ${fmt(m.ejecutados)} componentes / <b>Meta:</b> ${fmt(m.metaComprometida)} componentes<br><b>Brecha:</b> ${fmt(Math.max(0,m.metaComprometida-m.ejecutados))} componentes · Ejecutados = Migrados + Rollback</div></div>
+      <div class="tile kpi green"><div class="lbl">Cumplimiento de lo Comprometido</div><div class="val">${pc(m.cumplimientoComprometido)}</div><div class="sub"><b>Componentes:</b> ${fmt(m.migrados)} Migrados / ${fmt(m.planificados)} Planificados<br><b>Tickets:</b> ${fmt(m.ticketsMigrados)} Migrados / ${fmt(m.ticketsPlanificados)} Planificados</div></div>
       <div class="tile kpi blue"><div class="lbl">Cumplimiento de Entregas</div><div class="val">${pc(m.cumplimientoEntregas)}</div><div class="sub"><b>Componentes:</b> ${fmt(m.entregados)} Entregados / ${fmt(m.migrados)} Migrados<br><b>Tickets:</b> ${fmt(m.ticketsEntregados)} Entregados / ${fmt(m.ticketsMigrados)} Migrados</div></div>
     </div>
-    <div class="tile" style="margin-bottom:16px;"><div class="th"><div><h3>Base de cálculo mensual</h3><div class="sb">Rollback y Reprogramados incluyen eventos históricos del mes. Migrados y Entregados usan el universo vigente para evitar doble conteo por intentos.</div></div></div><div style="display:flex;gap:8px;flex-wrap:wrap;"><span class="stat-pill all">Planificados: ${fmt(m.planificados)} comp. / ${fmt(m.ticketsPlanificados)} tickets</span><span class="stat-pill mig">Migrados: ${fmt(m.migrados)} comp. / ${fmt(m.ticketsMigrados)} tickets</span><span class="stat-pill plan">Entregados: ${fmt(m.entregados)} comp. / ${fmt(m.ticketsEntregados)} tickets</span><span class="stat-pill rb">Rollback: ${fmt(m.rollbacks)} comp. / ${fmt(m.ticketsRollback)} tickets</span><span class="stat-pill reprog">Reprogramados: ${fmt(m.reprogramados)} comp. / ${fmt(m.ticketsReprogramados)} tickets</span><span class="stat-pill all">Ejecutados: ${fmt(m.ejecutados)} comp. / ${fmt(m.ticketsEjecutados)} tickets</span><span class="stat-pill mig">Meta: ${fmt(m.metaComprometida)} comp.</span><span class="stat-pill ${m.ejecutados>=m.metaComprometida?'mig':'pend'}">Brecha: ${fmt(Math.max(0,m.metaComprometida-m.ejecutados))} comp.</span></div></div>`:''}
+    <div class="tile" style="margin-bottom:16px;"><div class="th"><div><h3>Base de cálculo mensual</h3><div class="sb">Rollback y Reprogramados incluyen eventos históricos del mes. Migrados y Entregados usan el universo vigente para evitar doble conteo por intentos.</div></div></div><div style="display:flex;gap:8px;flex-wrap:wrap;"><span class="stat-pill all">Planificados: ${fmt(m.planificados)} comp. / ${fmt(m.ticketsPlanificados)} tickets</span><span class="stat-pill mig">Migrados: ${fmt(m.migrados)} comp. / ${fmt(m.ticketsMigrados)} tickets</span><span class="stat-pill plan">Entregados: ${fmt(m.entregados)} comp. / ${fmt(m.ticketsEntregados)} tickets</span><span class="stat-pill rb">Rollback: ${fmt(m.rollbacks)} comp. / ${fmt(m.ticketsRollback)} tickets</span><span class="stat-pill reprog">Reprogramados: ${fmt(m.reprogramados)} comp. / ${fmt(m.ticketsReprogramados)} tickets</span><span class="stat-pill all">Ejecutados: ${fmt(m.ejecutados)} comp. / ${fmt(m.ticketsEjecutados)} tickets</span></div></div>`:''}
     <div class="tile" style="border:1.5px solid ${ready?'#059669':'#D97706'};"><div class="th" style="margin-bottom:0;align-items:center;"><div><h3>${ready?'✅ Reporte KMN listo para generar':'⚠️ Selecciona un único mes'}</h3><div class="sb">${ready?'Se generará un Excel con el detalle mensual y los cuatro indicadores KMN.':'Selecciona exactamente un Mes en la cabecera.'}</div></div><button class="btn green" ${ready?'':'disabled'} id="btnGenerarKMN">📥 Generar Reporte KMN Excel</button></div></div>`;
   const b=$('#btnGenerarKMN'); if(b&&ready) b.onclick=exportReporteKMN;
 }
@@ -5257,9 +5698,9 @@ async function exportReporteKMN(){
     ['Indicador','Numerador Componentes','Denominador Componentes','Resultado','Numerador Tickets','Denominador Tickets'],
     ['Tasa de Rollback Mensual',m.rollbacks,m.ejecutados,m.tasaRollback,m.ticketsRollback,m.ticketsEjecutados],
     ['Estabilidad de la Planificación',m.reprogramados,m.planificados,m.estabilidad,m.ticketsReprogramados,m.ticketsPlanificados],
-    ['Cumplimiento de lo Comprometido',m.ejecutados,m.metaComprometida,m.cumplimientoComprometido,m.ticketsEjecutados,'Meta mensual'],
+    ['Cumplimiento de lo Comprometido',m.migrados,m.planificados,m.cumplimientoComprometido,m.ticketsMigrados,m.ticketsPlanificados],
     ['Cumplimiento de Entregas',m.entregados,m.migrados,m.cumplimientoEntregas,m.ticketsEntregados,m.ticketsMigrados],[],
-    ['Base','Componentes','Tickets'],['Meta mensual',m.metaComprometida,'—'],['Brecha vs meta',Math.max(0,m.metaComprometida-m.ejecutados),'—'],['Planificados',m.planificados,m.ticketsPlanificados],['Ejecutados',m.ejecutados,m.ticketsEjecutados],['Migrados',m.migrados,m.ticketsMigrados],['Entregados',m.entregados,m.ticketsEntregados],['Rollback',m.rollbacks,m.ticketsRollback],['Reprogramados',m.reprogramados,m.ticketsReprogramados]
+    ['Base','Componentes','Tickets'],['Planificados',m.planificados,m.ticketsPlanificados],['Ejecutados',m.ejecutados,m.ticketsEjecutados],['Migrados',m.migrados,m.ticketsMigrados],['Entregados',m.entregados,m.ticketsEntregados],['Rollback',m.rollbacks,m.ticketsRollback],['Reprogramados',m.reprogramados,m.ticketsReprogramados]
   ];
   const wsR=XLSX.utils.aoa_to_sheet(resumen); ['D5','D6','D7','D8'].forEach(c=>{if(wsR[c])wsR[c].z='0.00%';}); wsR['!cols']=[{wch:36},{wch:24},{wch:26},{wch:18},{wch:20},{wch:22}]; XLSX.utils.book_append_sheet(wb,wsR,'Indicadores KMN');
   const detail=m.vig.map(r=>({'Trimestre':r.qIbk,'Mes':r.mes,'Servidor':r.servidor,'SIGLA':r.siglas,'Aplicación':r.app,'Componentes Kyndryl':Number(r.nComp)||0,'Intento Vigente':r.intento,'Forecast - Estado':r.estatus,'Entregado':r.esEntregado?'Sí':'No','Owner Kyndryl':r.ownerKyndryl,'OC(3) Migracion':r.oc,'Estado OC':r.estadoOC,'Comentarios de Migracion/Desestimacion':r.comentarios||''}));
@@ -5297,7 +5738,8 @@ function initEvents() {
       'resumen-comp': '📦 Resumen Global de Componentes (Kyndryl vs Arquitectura)',
       'reporte-kmn': '📑 Reporte KMN Mensual',
       'analisis-rb-rp': '📈 Análisis de Rollback y Reprogramaciones',
-      'tres-frentes': '🔗 Impacto Backlevel en los 3 frentes'
+      'tres-frentes': '🔗 Impacto Backlevel en los 3 frentes',
+      'tres-frentes-ejecutivo': '📊 Impacto Backlevel en los 3 frentes - Ejecutivo'
     };
     $('#pgTitle').textContent = titles[state.page];
     renderApp();
