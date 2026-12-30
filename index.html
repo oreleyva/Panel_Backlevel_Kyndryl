@@ -1527,20 +1527,30 @@ function renderTresFrentesEjecutivoPage(){
     return 'Revisar';
   };
   const destSub3 = (o,f) => (f==='SQL'||f==='Oracle')?norm3(get3(o,'BD')):(f==='IIS'||f==='HIS')?norm3(get3(o,'WME - IIS','WME-IIS')):'';
+  const hasExplicitDest3 = v => {
+    const x=norm3(v);
+    if(!x) return false;
+    const k=x.toLowerCase();
+    return !['-','—','n/a','na','no aplica','sin cambio'].includes(k);
+  };
   const enrich3 = r => {
     const o=r._sourceRow||{};
     const so0=norm3(get3(o,'Sistema Operativo')) || norm3(r.soOrigen);
-    const so1=norm3(get3(o,'Sistema Operativo_Destino')) || norm3(r.soDestino);
+    // Regla anti-falso-positivo: el destino debe venir informado explícitamente en la fila fuente.
+    // Si Sistema Operativo_Destino está vacío, NO se usa ningún fallback del dashboard.
+    const so1Raw=norm3(get3(o,'Sistema Operativo_Destino'));
+    const so1=hasExplicitDest3(so1Raw)?so1Raw:'';
     const sub0=norm3(get3(o,'Componente Sub Sistema')) || norm3(r.subOrigen) || norm3(r.componente);
     const sf=subFamily3(sub0);
     let sv=norm3(get3(o,'Versión'));
     if(sf==='HIS'&&!sv) sv=sub0;
-    const sd=destSub3(o,sf);
-    const osv0=osClass3(so0), osv1=osClass3(so1);
+    const sdRaw=destSub3(o,sf);
+    const sd=hasExplicitDest3(sdRaw)?sdRaw:'';
+    const osv0=osClass3(so0), osv1=so1?osClass3(so1):'No evaluable';
     const ssv0=sf?subClass3(sf,sv):'N/A';
-    const ssv1=sd?subClass3(sf,sd):'Sin cambio';
-    const osRecovered=osv0==='No vigente'&&osv1==='Vigente';
-    const subRecovered=ssv0==='No vigente'&&ssv1==='Vigente';
+    const ssv1=sd?subClass3(sf,sd):'No evaluable';
+    const osRecovered=!!so1 && osv0==='No vigente'&&osv1==='Vigente';
+    const subRecovered=!!sd && ssv0==='No vigente'&&ssv1==='Vigente';
     const recovery=osRecovered&&subRecovered?'SO + subsistema':osRecovered?'Solo SO':subRecovered?'Solo subsistema':'Sin recuperación';
     // Regla ejecutiva: Parchados se beneficia cuando recupera vigencia el SO o el subsistema.
     // Vulnerabilidad se beneficia únicamente cuando el SO pasa de No vigente a Vigente.
@@ -1693,7 +1703,7 @@ function renderTresFrentesEjecutivoPage(){
 
       <div style="margin-top:30px;border:1px solid #d6dde3;border-radius:11px;padding:24px 30px;max-width:1000px;background:#fff">
         <h2 style="margin:0;color:#20384c;font-size:25px">¿Qué proporción del ejecutado generó beneficio?</h2>
-        <div style="color:#6b7785;font-size:16px;margin-top:8px">Solo se atribuye beneficio cuando la capa evaluada pasa de No vigente → Vigente.</div>
+        <div style="color:#6b7785;font-size:16px;margin-top:8px">Solo se atribuye beneficio cuando la capa evaluada pasa de No vigente → Vigente y el destino está informado explícitamente. Si el destino está vacío, se considera sin cambio informado.</div>
         ${bar('PARCHADOS',parch,executed,'#20b77a',parchNo,'parch','parchNo')}
         ${bar('VULNERABILIDAD',vulnComp,executed,'#28a8d3',vulnNo,'vuln','vulnNo')}
         <div style="text-align:right;color:#6b7785;margin-top:15px">Vigente → Vigente no genera beneficio incremental.</div>
@@ -1707,7 +1717,7 @@ function renderTresFrentesEjecutivoPage(){
       </div>
 
       <div style="margin-top:18px;color:#64748b;font-size:12px;line-height:1.55">
-        <b>Regla de contabilización:</b> el alcance ejecutado y los beneficios actuales suman <b>Componentes Kyndryl/Kydryl únicamente cuando Forecast - Estado = Migrado</b>. Parchados suma ese componente solo cuando su SO y/o subsistema pasa de <b>No vigente → Vigente</b>. Vulnerabilidad suma ese componente solo cuando el <b>SO</b> pasa de <b>No vigente → Vigente</b>. Ejemplo: Windows Server 2012 → 2022 sí genera beneficio; Windows Server 2016 → 2022 no, porque 2016 ya se considera vigente. Si únicamente recupera vigencia el subsistema, el beneficio corresponde solo a Parchados. <b>Track vigente toma el último intento dentro del corte seleccionado (Año/Q/Mes) para cada Servidor + SIGLA y considera todo registro no Migrado y no Desestimado(s)</b>; dentro de ese universo se muestran Planificado, Propuesto, Por Definir, Reprogramado y Rollback, y solo suman a la proyección cuando existe beneficio técnico potencial No vigente → Vigente. <b>Desestimado/Desestimados queda completamente excluido</b>: no suma en el potencial adicional, la proyección ni sus detalles. Los históricos no forman parte del alcance ejecutado ni del beneficio actual.
+        <b>Regla de contabilización:</b> el alcance ejecutado y los beneficios actuales suman <b>Componentes Kyndryl/Kydryl únicamente cuando Forecast - Estado = Migrado</b>. Parchados suma ese componente solo cuando su SO y/o subsistema pasa de <b>No vigente → Vigente</b>. Vulnerabilidad suma ese componente solo cuando el <b>SO</b> pasa de <b>No vigente → Vigente</b>. <b>El destino debe estar informado explícitamente en la celda correspondiente del Excel</b>: si el SO destino o el subsistema destino está vacío, se considera <b>sin cambio informado / no evaluable</b> y esa capa no genera beneficio ni actual ni proyectado. No se utilizan fallbacks para completar destinos vacíos. Ejemplo: Windows Server 2012 → 2022 sí genera beneficio; Windows Server 2016 → 2022 no, porque 2016 ya se considera vigente. Si únicamente recupera vigencia el subsistema, el beneficio corresponde solo a Parchados. <b>Track vigente toma el último intento dentro del corte seleccionado (Año/Q/Mes) para cada Servidor + SIGLA y considera todo registro no Migrado y no Desestimado(s)</b>; dentro de ese universo se muestran Planificado, Propuesto, Por Definir, Reprogramado y Rollback, y solo suman a la proyección cuando existe beneficio técnico potencial No vigente → Vigente. <b>Desestimado/Desestimados queda completamente excluido</b>: no suma en el potencial adicional, la proyección ni sus detalles. Los históricos no forman parte del alcance ejecutado ni del beneficio actual.
       </div>
 
       <div id="execBenefitDetail" style="display:none;margin-top:26px;border:1px solid #cbd5e1;border-radius:11px;background:#fff;overflow:hidden">
@@ -1820,11 +1830,11 @@ function renderTresFrentesEjecutivoPage(){
       <td style="padding:8px"><b>${esc3(r.forecastRaw||r.base?.estatus||'—')}</b></td>
       <td style="padding:8px">${esc3(r.so0||'—')}</td>
       <td style="padding:8px">${esc3(r.osv0)}</td>
-      <td style="padding:8px">${esc3(r.so1||'—')}</td>
+      <td style="padding:8px">${esc3(r.so1||'Sin cambio informado')}</td>
       <td style="padding:8px">${esc3(r.osv1)}</td>
       <td style="padding:8px">${esc3(r.sub0||'—')}</td>
       <td style="padding:8px">${esc3(r.sv||'—')}</td>
-      <td style="padding:8px">${esc3(r.sd||'—')}</td>
+      <td style="padding:8px">${esc3(r.sd||'Sin cambio informado')}</td>
       <td style="padding:8px">${esc3(r.ssv0)}</td>
       <td style="padding:8px">${esc3(r.ssv1)}</td>
       <td style="padding:8px"><b>${esc3(r.recovery)}</b></td>
@@ -1858,11 +1868,11 @@ function renderTresFrentesEjecutivoPage(){
       'Forecast - Estado':r.forecastRaw||r.base?.estatus||'',
       'SO Origen':r.so0||'',
       'Vigencia SO Origen':r.osv0||'',
-      'SO Destino':r.so1||'',
+      'SO Destino':r.so1||'Sin cambio informado',
       'Vigencia SO Destino':r.osv1||'',
       'Subsistema Origen':r.sub0||'',
       'Versión Subsistema Origen':r.sv||'',
-      'Subsistema Destino':r.sd||'',
+      'Subsistema Destino':r.sd||'Sin cambio informado',
       'Vigencia Subsistema Origen':r.ssv0||'',
       'Vigencia Subsistema Destino':r.ssv1||'',
       'Capa Recuperada':r.recovery||'',
